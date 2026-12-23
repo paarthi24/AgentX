@@ -7,11 +7,35 @@ from xml.sax.saxutils import escape
 import streamlit as st
 import truststore
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 truststore.inject_into_ssl()
+
+
+def _markdown_inline(text: str) -> str:
+    """Convert supported Markdown inline markup to ReportLab paragraph markup."""
+    pattern = re.compile(r"\*\*(.+?)\*\*|\$([^$]+)\$|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`")
+
+    def replace(match: re.Match[str]) -> str:
+        if match.group(1) is not None:
+            return f"<b>{_markdown_inline(match.group(1))}</b>"
+        if match.group(2) is not None:
+            return f"<i>{escape(match.group(2))}</i>"
+        if match.group(4) is not None:
+            return f"<link href=\"{escape(match.group(4), {'\"': '&quot;'})}\" color=\"#0000EE\">{escape(match.group(3))}</link>"
+        if match.group(5) is not None:
+            return f"<font name=\"Courier\">{escape(match.group(5))}</font>"
+        return escape(match.group(0))
+
+    parts = []
+    position = 0
+    for match in pattern.finditer(text):
+        parts.append(escape(text[position:match.start()]))
+        parts.append(replace(match))
+        position = match.end()
+    parts.append(escape(text[position:]))
+    return "".join(parts)
 
 
 def create_pdf(report: str) -> bytes:
@@ -23,29 +47,56 @@ def create_pdf(report: str) -> bytes:
     document = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=50,
-        leftMargin=50,
-        topMargin=50,
-        bottomMargin=50,
+        rightMargin=54,
+        leftMargin=54,
+        topMargin=54,
+        bottomMargin=54,
     )
     styles = getSampleStyleSheet()
+    styles["BodyText"].fontName = "Helvetica"
+    styles["BodyText"].fontSize = 10.5
+    styles["BodyText"].leading = 15
+    styles["BodyText"].spaceAfter = 7
+    styles["Heading1"].fontSize = 18
+    styles["Heading1"].leading = 22
+    styles["Heading1"].spaceBefore = 16
+    styles["Heading1"].spaceAfter = 8
+    styles["Heading2"].fontSize = 15
+    styles["Heading2"].leading = 19
+    styles["Heading2"].spaceBefore = 13
+    styles["Heading2"].spaceAfter = 7
+    styles["Heading3"].fontSize = 12.5
+    styles["Heading3"].leading = 16
+    styles["Heading3"].spaceBefore = 10
+    styles["Heading3"].spaceAfter = 6
+    bullet_style = ParagraphStyle(
+        "ReportBullet",
+        parent=styles["BodyText"],
+        leftIndent=18,
+        firstLineIndent=-10,
+        bulletIndent=0,
+        spaceBefore=2,
+        spaceAfter=5,
+        leading=15,
+    )
     story = []
 
     for line in report.splitlines():
         stripped = line.strip()
         if not stripped:
-            story.append(Spacer(1, 0.08 * inch))
             continue
 
         if stripped.startswith("# "):
-            story.append(Paragraph(escape(stripped[2:].strip()), styles["Heading1"]))
+            story.append(Paragraph(_markdown_inline(stripped[2:].strip()), styles["Heading1"]))
         elif stripped.startswith("## "):
-            story.append(Paragraph(escape(stripped[3:].strip()), styles["Heading2"]))
+            story.append(Paragraph(_markdown_inline(stripped[3:].strip()), styles["Heading2"]))
         elif stripped.startswith("### "):
-            story.append(Paragraph(escape(stripped[4:].strip()), styles["Heading3"]))
+            story.append(Paragraph(_markdown_inline(stripped[4:].strip()), styles["Heading3"]))
+        elif re.match(r"^[-*+]\s+", stripped):
+            bullet_text = re.sub(r"^[-*+]\s+", "", stripped)
+            story.append(Paragraph(_markdown_inline(bullet_text), bullet_style, bulletText="\u2022"))
         else:
-            story.append(Paragraph(escape(stripped), styles["BodyText"]))
-        story.append(Spacer(1, 0.08 * inch))
+            story.append(Paragraph(_markdown_inline(stripped), styles["BodyText"]))
 
     if not story:
         story.append(Paragraph("No report content was available.", styles["BodyText"]))
