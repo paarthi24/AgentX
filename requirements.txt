@@ -2,7 +2,6 @@ google-genai
 python-dotenv
 streamlit
 ddgs
-reportlabtavily-python
-truststore
+reportlab
 tavily-python
 truststore
