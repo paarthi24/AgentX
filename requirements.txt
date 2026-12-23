@@ -1,0 +1,8 @@
+google-genai
+python-dotenv
+streamlit
+ddgs
+reportlabtavily-python
+truststore
+tavily-python
+truststore
