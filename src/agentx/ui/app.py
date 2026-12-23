@@ -23,9 +23,12 @@ def _markdown_inline(text: str) -> str:
         if match.group(2) is not None:
             return f"<i>{escape(match.group(2))}</i>"
         if match.group(4) is not None:
-            return f"<link href=\"{escape(match.group(4), {'\"': '&quot;'})}\" color=\"#0000EE\">{escape(match.group(3))}</link>"
+            escaped_url = escape(match.group(4), {'"': '&quot;'})
+            link_text = escape(match.group(3))
+            return f'<link href="{escaped_url}" color="#0000EE">{link_text}</link>'
         if match.group(5) is not None:
-            return f"<font name=\"Courier\">{escape(match.group(5))}</font>"
+            code_text = escape(match.group(5))
+            return f'<font name="Courier">{code_text}</font>'
         return escape(match.group(0))
 
     parts = []
