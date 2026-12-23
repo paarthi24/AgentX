@@ -401,7 +401,8 @@ if result:
 		if isinstance(plan, str) and plan.strip():
 			questions = [line.strip() for line in plan.splitlines() if line.strip()]
 			for question in questions:
-				st.markdown(f"- {re.sub(r'^\\s*\\d+[.)]\\s*', '', question)}")
+				cleaned_question = re.sub(r'^\\s*\\d+[.)]\\s*', '', question)
+				st.markdown(f"- {cleaned_question}")
 		else:
 			st.caption("No research plan is available.")
 
